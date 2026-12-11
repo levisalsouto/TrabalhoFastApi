@@ -4,9 +4,9 @@ API REST da clínica veterinária **PetCare** (tutores e pets), feita com **Fast
 
 ## Integrantes
 
-- NOME COMPLETO DO ALUNO 1
-- NOME COMPLETO DO ALUNO 2
-- NOME COMPLETO DO ALUNO 3
+- Levi Souto
+- Arthur Campos
+- Guilherme Vitorino
 
 ## Como rodar
 
