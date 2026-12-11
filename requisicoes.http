@@ -1,0 +1,425 @@
+# ============================================================
+# PetCare API - requisições de teste (uma para cada linha da
+# tabela de rotas do Trabalho 2, incluindo os casos de erro)
+#
+# Como usar (VS Code + extensão "REST Client", de Huachao Mao):
+#   1. Rode o banco.sql e inicie a API:  fastapi dev main.py
+#   2. Execute os blocos de CIMA PARA BAIXO, clicando em "Send Request"
+#      acima de cada um. O token do login e os ids criados nos POSTs
+#      são reaproveitados automaticamente pelos blocos seguintes
+#      ({{login.response.body.token}}, {{novoTutor.response.body.id}}...).
+#   3. Cada bloco informa o status esperado ("Esperado: ...").
+#
+# Usuário de teste: admin@petcare.com / petcare123
+# ============================================================
+
+@baseUrl = http://127.0.0.1:8000
+
+
+################################################################
+# 1. LOGIN
+################################################################
+
+### POST /login - sucesso (guarda o token)
+# Esperado: 200 com {"token", "tipo": "Bearer", "expira_em"}
+# @name login
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "admin@petcare.com",
+  "senha": "petcare123"
+}
+
+### POST /login - senha errada
+# Esperado: 401 "Credenciais inválidas"
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "admin@petcare.com",
+  "senha": "senha-errada"
+}
+
+### POST /login - e-mail que não existe (mesma resposta do caso acima)
+# Esperado: 401 "Credenciais inválidas"
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "ninguem@petcare.com",
+  "senha": "petcare123"
+}
+
+### POST /login - corpo incompleto (falta a senha)
+# Esperado: 422
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "admin@petcare.com"
+}
+
+
+################################################################
+# 2. TUTORES - consultas (não precisam de token)
+################################################################
+
+### GET /tutores - lista com total
+# Esperado: 200 com {"total", "tutores": [...]}
+GET {{baseUrl}}/tutores
+
+### GET /tutores/{tutor_id} - existente
+# Esperado: 200
+GET {{baseUrl}}/tutores/1
+
+### GET /tutores/{tutor_id} - inexistente
+# Esperado: 404
+GET {{baseUrl}}/tutores/9999
+
+### GET /tutores/{tutor_id}/pets - pets do tutor
+# Esperado: 200 com {"tutor_id", "total", "pets": [...]}
+GET {{baseUrl}}/tutores/1/pets
+
+### GET /tutores/{tutor_id}/pets - tutor inexistente
+# Esperado: 404
+GET {{baseUrl}}/tutores/9999/pets
+
+
+################################################################
+# 3. TUTORES - cadastrar (POST /tutores)
+################################################################
+
+### POST /tutores - sucesso (guarda o id criado)
+# Esperado: 201 com o tutor criado (inclui "id")
+# @name novoTutor
+POST {{baseUrl}}/tutores
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "nome": "Tutor de Teste",
+  "telefone": "(11) 90000-0000",
+  "email": "tutor.teste@email.com"
+}
+
+### POST /tutores - sem token
+# Esperado: 401 "Token não informado"
+POST {{baseUrl}}/tutores
+Content-Type: application/json
+
+{
+  "nome": "Tutor de Teste",
+  "telefone": "(11) 90000-0000",
+  "email": "outro@email.com"
+}
+
+### POST /tutores - token inválido
+# Esperado: 401 "Token inválido ou expirado"
+POST {{baseUrl}}/tutores
+Content-Type: application/json
+Authorization: Bearer 0000000000000000000000000000000000000000000000000000000000000000
+
+{
+  "nome": "Tutor de Teste",
+  "telefone": "(11) 90000-0000",
+  "email": "outro@email.com"
+}
+
+### POST /tutores - e-mail repetido
+# Esperado: 409 "E-mail já cadastrado" (rode DEPOIS do POST de sucesso)
+POST {{baseUrl}}/tutores
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "nome": "Outro Tutor",
+  "telefone": "(11) 91111-1111",
+  "email": "tutor.teste@email.com"
+}
+
+### POST /tutores - dados inválidos (nome curto, e-mail inválido, sem telefone)
+# Esperado: 422
+POST {{baseUrl}}/tutores
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "nome": "A",
+  "email": "isto-nao-e-um-email"
+}
+
+
+################################################################
+# 4. TUTORES - alterar (PUT /tutores/{tutor_id})
+################################################################
+
+### PUT /tutores/{tutor_id} - sucesso
+# Esperado: 200 com o tutor alterado
+PUT {{baseUrl}}/tutores/{{novoTutor.response.body.id}}
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "nome": "Tutor de Teste Alterado",
+  "telefone": "(11) 92222-2222",
+  "email": "tutor.teste@email.com"
+}
+
+### PUT /tutores/{tutor_id} - sem token
+# Esperado: 401
+PUT {{baseUrl}}/tutores/{{novoTutor.response.body.id}}
+Content-Type: application/json
+
+{
+  "nome": "Tutor de Teste Alterado",
+  "telefone": "(11) 92222-2222",
+  "email": "tutor.teste@email.com"
+}
+
+### PUT /tutores/{tutor_id} - tutor inexistente
+# Esperado: 404
+PUT {{baseUrl}}/tutores/9999
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "nome": "Ninguém",
+  "telefone": "(11) 92222-2222",
+  "email": "ninguem@email.com"
+}
+
+### PUT /tutores/{tutor_id} - e-mail que já pertence a outro tutor
+# Esperado: 409
+PUT {{baseUrl}}/tutores/{{novoTutor.response.body.id}}
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "nome": "Tutor de Teste Alterado",
+  "telefone": "(11) 92222-2222",
+  "email": "ana.souza@email.com"
+}
+
+### PUT /tutores/{tutor_id} - dados inválidos
+# Esperado: 422
+PUT {{baseUrl}}/tutores/{{novoTutor.response.body.id}}
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "nome": "",
+  "telefone": "",
+  "email": "invalido"
+}
+
+
+################################################################
+# 5. PETS - consultas (não precisam de token)
+################################################################
+
+### GET /pets - todos
+# Esperado: 200 com {"total", "pets": [...]}
+GET {{baseUrl}}/pets
+
+### GET /pets?especie= - filtro por espécie
+# Esperado: 200 (só gatos)
+GET {{baseUrl}}/pets?especie=gato
+
+### GET /pets?especie= - espécie inválida
+# Esperado: 422
+GET {{baseUrl}}/pets?especie=dragao
+
+### GET /pets/{pet_id} - existente (com o nome do tutor, via JOIN)
+# Esperado: 200 com "tutor_nome"
+GET {{baseUrl}}/pets/1
+
+### GET /pets/{pet_id} - inexistente
+# Esperado: 404
+GET {{baseUrl}}/pets/9999
+
+
+################################################################
+# 6. PETS - cadastrar (POST /pets)
+################################################################
+
+### POST /pets - sucesso (guarda o id criado)
+# Esperado: 201 com o pet criado (inclui "id")
+# @name novoPet
+POST {{baseUrl}}/pets
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "nome": "Rabisco",
+  "especie": "gato",
+  "raca": "Vira-lata",
+  "data_nascimento": "2022-03-10",
+  "peso_kg": 4.3,
+  "tutor_id": 1
+}
+
+### POST /pets - sem token
+# Esperado: 401 "Token não informado"
+POST {{baseUrl}}/pets
+Content-Type: application/json
+
+{
+  "nome": "Rabisco",
+  "especie": "gato",
+  "data_nascimento": "2022-03-10",
+  "peso_kg": 4.3,
+  "tutor_id": 1
+}
+
+### POST /pets - dados inválidos (espécie fora da lista, peso 0, data futura)
+# Esperado: 422
+POST {{baseUrl}}/pets
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "nome": "Rabisco",
+  "especie": "dragao",
+  "data_nascimento": "2999-01-01",
+  "peso_kg": 0,
+  "tutor_id": 1
+}
+
+### POST /pets - tutor inexistente (erro 1452 do MySQL traduzido)
+# Esperado: 422 "Tutor inexistente: tutor_id não encontrado"
+POST {{baseUrl}}/pets
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "nome": "Rabisco",
+  "especie": "gato",
+  "data_nascimento": "2022-03-10",
+  "peso_kg": 4.3,
+  "tutor_id": 9999
+}
+
+
+################################################################
+# 7. PETS - alterar (PUT /pets/{pet_id})
+################################################################
+
+### PUT /pets/{pet_id} - sucesso
+# Esperado: 200 com o pet alterado
+PUT {{baseUrl}}/pets/{{novoPet.response.body.id}}
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "nome": "Rabisco Alterado",
+  "especie": "gato",
+  "raca": null,
+  "data_nascimento": "2022-03-10",
+  "peso_kg": 4.8,
+  "tutor_id": 2
+}
+
+### PUT /pets/{pet_id} - sem token
+# Esperado: 401
+PUT {{baseUrl}}/pets/{{novoPet.response.body.id}}
+Content-Type: application/json
+
+{
+  "nome": "Rabisco Alterado",
+  "especie": "gato",
+  "data_nascimento": "2022-03-10",
+  "peso_kg": 4.8,
+  "tutor_id": 2
+}
+
+### PUT /pets/{pet_id} - pet inexistente
+# Esperado: 404
+PUT {{baseUrl}}/pets/9999
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "nome": "Fantasma",
+  "especie": "gato",
+  "data_nascimento": "2022-03-10",
+  "peso_kg": 4.8,
+  "tutor_id": 1
+}
+
+### PUT /pets/{pet_id} - dados inválidos (peso acima de 200 kg)
+# Esperado: 422
+PUT {{baseUrl}}/pets/{{novoPet.response.body.id}}
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.token}}
+
+{
+  "nome": "Rabisco Alterado",
+  "especie": "gato",
+  "data_nascimento": "2022-03-10",
+  "peso_kg": 250,
+  "tutor_id": 1
+}
+
+
+################################################################
+# 8. PETS - excluir (DELETE /pets/{pet_id})
+################################################################
+
+### DELETE /pets/{pet_id} - sem token
+# Esperado: 401
+DELETE {{baseUrl}}/pets/{{novoPet.response.body.id}}
+
+### DELETE /pets/{pet_id} - sucesso
+# Esperado: 204 (sem corpo)
+DELETE {{baseUrl}}/pets/{{novoPet.response.body.id}}
+Authorization: Bearer {{login.response.body.token}}
+
+### DELETE /pets/{pet_id} - já excluído / inexistente
+# Esperado: 404
+DELETE {{baseUrl}}/pets/{{novoPet.response.body.id}}
+Authorization: Bearer {{login.response.body.token}}
+
+
+################################################################
+# 9. TUTORES - excluir (DELETE /tutores/{tutor_id})
+#    Regra: tutor que ainda tem pets NÃO pode ser excluído.
+################################################################
+
+### DELETE /tutores/{tutor_id} - sem token
+# Esperado: 401
+DELETE {{baseUrl}}/tutores/{{novoTutor.response.body.id}}
+
+### DELETE /tutores/{tutor_id} - tutor com pets (a regra impede)
+# Esperado: 409
+DELETE {{baseUrl}}/tutores/1
+Authorization: Bearer {{login.response.body.token}}
+
+### DELETE /tutores/{tutor_id} - tutor inexistente
+# Esperado: 404
+DELETE {{baseUrl}}/tutores/9999
+Authorization: Bearer {{login.response.body.token}}
+
+### DELETE /tutores/{tutor_id} - tutor sem pets (o que foi criado acima)
+# Esperado: 204 (sem corpo)
+DELETE {{baseUrl}}/tutores/{{novoTutor.response.body.id}}
+Authorization: Bearer {{login.response.body.token}}
+
+
+################################################################
+# 10. LOGOUT
+################################################################
+
+### POST /logout - sem token
+# Esperado: 401 "Token não informado"
+POST {{baseUrl}}/logout
+
+### POST /logout - sucesso (apaga o token)
+# Esperado: 204 (sem corpo)
+POST {{baseUrl}}/logout
+Authorization: Bearer {{login.response.body.token}}
+
+### Usar o mesmo token depois do logout
+# Esperado: 401 "Token inválido ou expirado"
+POST {{baseUrl}}/logout
+Authorization: Bearer {{login.response.body.token}}
